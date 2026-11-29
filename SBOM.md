@@ -1,4 +1,3 @@
 # SBOM List
-To see the SBOM list, download the dependency-radar.html file and open it locally. It will contain a webpage with a list of 198 dependencies, both direct and transitive, as well
-as runtime and developer, along with a plethora of other data, metadata, and ways of displaying that data. Clicking on this [link](dependency-radar.html) will take you 
-directly to the relevant file, where all you have to do is download it by clicking the down arrow icon in the top right. 
+This repository comes with 2 different SBOM standards-compliant format files. sbom.cdx.xml uses the CycloneDX format, while sbom.json uses the SPDX format. Either one is viable 
+for use as an SBOM and both are up to date. For a more human-readable file, use the sbom.html file. Downloading it and opening it locally will show a webpage with a list of 121 dependencies, both direct and transitive, as well as runtime and developer, along with a plethora of other data, metadata, and ways of displaying that data. Clicking on this [link](dependency-radar.html) will take you directly to the relevant file.
