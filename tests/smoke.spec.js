@@ -36,7 +36,7 @@ function captureLogs(fn) {
 }
 
 describe("Smoke test: every major feature", () => {
-  let dir, previousStore, previousMeme, client;
+  let dir, previousStore, client;
 
   // Runs a command through the loaded interactionCreate handler and
   // returns the bot's reply.
@@ -53,11 +53,6 @@ describe("Smoke test: every major feature", () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "techdle-smoke-"));
     previousStore = process.env.TECHDLE_GAME_STORE;
     process.env.TECHDLE_GAME_STORE = path.join(dir, "games.json");
-    // The welcome event crashes without a meme URL (found by this test; see
-    // BT5Report.md), so give it one like a real .env file would.
-    previousMeme = process.env.MEME_URL;
-    process.env.MEME_URL = "https://example.com/meme.png";
-
     // Same setup as app.js, with a fake client instead of a Discord login.
     client = new EventEmitter();
     client.rest = new EventEmitter();
@@ -69,8 +64,6 @@ describe("Smoke test: every major feature", () => {
   after(() => {
     if (previousStore === undefined) delete process.env.TECHDLE_GAME_STORE;
     else process.env.TECHDLE_GAME_STORE = previousStore;
-    if (previousMeme === undefined) delete process.env.MEME_URL;
-    else process.env.MEME_URL = previousMeme;
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
@@ -105,7 +98,7 @@ describe("Smoke test: every major feature", () => {
     await client.events.get("guildMemberAdd")(member);
     expect(sent).to.have.length(1);
     expect(sent[0].content).to.include("<@new-member>");
-    expect(sent[0].embeds).to.have.length(1);
+    expect(sent[0].embeds).to.be.undefined;
   });
 
   it("plays a full game: start, bad guess, wrong guess, win", async () => {
