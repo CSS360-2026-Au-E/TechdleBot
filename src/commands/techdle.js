@@ -35,5 +35,8 @@ export function techdleCommands() {
         .setName("word")
         .setDescription("Your five-letter guess")
         .setRequired(true)),
+    new SlashCommandBuilder()
+      .setName("cleaderboard")
+      .setDescription("Show the top Techdle players in this server by challenge wins"),
   ].map(command => command.toJSON());
 }

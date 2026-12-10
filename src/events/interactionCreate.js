@@ -7,7 +7,7 @@ import { recordResult, isAbandoned, formatStreak } from "../game/streak";
 import { createChallenge, acceptChallenge, submitChallengeGuess, challengeResult, RESULT} from "../game/challenge";
 import { streakKey, rankLeaderboard, formatLeaderboard } from "../game/leaderboard";
 
-const COMMANDS = ["techdle", "guess", "streak", "leaderboard", "challenge", "accept", "cguess"];
+const COMMANDS = ["techdle", "guess", "streak", "leaderboard", "challenge", "accept", "cguess", "cleaderboard"];
 // The other player needs to see these, so they aren't ephemeral.
 const PUBLIC_COMMANDS = ["challenge", "accept"];
 
@@ -91,7 +91,15 @@ async function handleChallengeGuess(interaction, client, key) {
 
   // Private feedback above still goes to whoever just guessed; the result
   // is only announced once both players are done.
-  if (result.finished) await interaction.followUp({ content: announceResult(result.challenge) });
+  if (result.finished) {
+    const outcome = challengeResult(result.challenge);
+    if (outcome !== RESULT.TIE) {
+      const winner = outcome === RESULT.CHALLENGER ? result.challenge.challenger : result.challenge.opponent;
+      const winKey = streakKey(interaction.guildId, winner);
+      client.techdleChallengeWins.set(winKey, (client.techdleChallengeWins.get(winKey) || 0) + 1);
+    }
+    await interaction.followUp({ content: announceResult(result.challenge) });
+  }
 }
 
 export async function handleStart(interaction, client) {
@@ -120,6 +128,9 @@ export async function handleInteraction(interaction, client) {
     if (!client.techdleChallenges) {
       client.techdleChallenges = createGameStore(challengeStorePath());
     }
+    if (!client.techdleChallengeWins) {
+      client.techdleChallengeWins = createGameStore(path.join(path.dirname(gameStorePath()), "techdle-challenge-wins.json"));
+    }
 
     const key = interaction.user.id;
     // Streaks are saved per server so each server gets its own leaderboard.
@@ -140,6 +151,17 @@ export async function handleInteraction(interaction, client) {
       return;
     }
 
+    if (interaction.commandName === "cleaderboard") {
+      const wins = client.techdleChallengeWins.entries().map(([id, count]) => [id, { best: count }]);
+      const lines = rankLeaderboard(wins, interaction.guildId)
+        .map(({ rank, userId, best }) => `${rank}. <@${userId}> ${best} ${best === 1 ? "win" : "wins"}`);
+      const content = lines.length
+        ? ["⚔️ Techdle Head-to-Head Leaderboard", ...lines].join("\n")
+        : "⚔️ No challenge wins yet. Challenge someone with /challenge.";
+      await interaction.editReply({ content, allowedMentions: { parse: [] } });
+      return;
+    }
+
     if (interaction.commandName === "challenge") return await handleChallenge(interaction, client, key);
     if (interaction.commandName === "accept") return await handleAccept(interaction, client, key);
     if (interaction.commandName === "cguess") return await handleChallengeGuess(interaction, client, key);
@@ -148,71 +170,4 @@ export async function handleInteraction(interaction, client) {
       const abandoned = isAbandoned(client.techdleGames.get(key));
       startGame(key, client.techdleGames);
       let content =
-        "Techdle started! Guess the five-letter tech word in 6 attempts. " +
-        "Every /techdle starts a new game and replaces your previous game.\n" +
-        "Use /guess and enter your word to play.";
-      if (abandoned && client.techdleStreaks.get(streakId)?.current > 0) {
-        const streak = saveStreak(client, streakId, s => recordResult(s, STATUS.LOST));
-        if (streak) content += `\nYour last game wasn't finished, so your win streak reset to 0 (best ${streak.best}).`;
-      }
-      await interaction.editReply({ content });
-      return;
-    }
-
-    // Keep load, submit and save together with no await between them. This
-    // prevents overlapping commands in one process from overwriting a guess.
-    const game = client.techdleGames.get(key);
-    if (!game) {
-      await interaction.editReply({ content: "Start a game with /techdle first." });
-      return;
-    }
-    const result = submitGuess(game, interaction.options.getString("word", true));
-    if (!result.ok) {
-      await interaction.editReply({ content: result.error });
-      return;
-    }
-    client.techdleGames.set(key, result.game);
-
-    // A finished game can't take more guesses, so each game is counted once.
-    const finished = result.game.status !== STATUS.PLAYING;
-    const streak = finished
-      ? saveStreak(client, streakId, s => recordResult(s, result.game.status))
-      : null;
-
-    const row = formatFeedback(result.feedback);
-    const count = result.game.guesses.length;
-    let content;
-    if (result.game.status === STATUS.WON) {
-      content = `${row}\n🎉 You win! You guessed ${result.game.answer.toUpperCase()} in ${count} ${count === 1 ? "try" : "tries"}. Start another game with /techdle.`;
-    } else if (result.game.status === STATUS.LOST) {
-      content = `${row}\nNo attempts left. The word was ${result.game.answer.toUpperCase()}. Start another game with /techdle.`;
-    } else {
-      content = `${row} (Guess ${count}/${result.game.maxAttempts})\n${attemptsLeft(result.game)} attempts left. Use /guess to guess again.`;
-    }
-    if (streak) content += `\n${formatStreak(streak)}`;
-    await interaction.editReply({ content });
-  } catch (error) {
-    console.error(`Techdle /${interaction.commandName} failed:`, error.message);
-
-    const response = {
-      content:
-        "Techdle could not complete this command. Please try again later.",
-    };
-
-    // Discord might also reject the error response.
-    try {
-      if (interaction.deferred || interaction.replied) {
-        await interaction.editReply(response);
-      } else {
-        await interaction.reply({ ...response, ephemeral: true });
-      }
-    } catch (replyError) {
-      console.error("Techdle error response failed:", replyError.message);
-    }
-  }
-}
-
-export default {
-  name: "interactionCreate",
-  execute: handleInteraction,
-};
+        "Techdle started! Guess the five-letter tech word in 6
