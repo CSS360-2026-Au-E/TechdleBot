@@ -152,6 +152,10 @@ export async function handleInteraction(interaction, client) {
     }
 
     if (interaction.commandName === "cleaderboard") {
+      if (!interaction.guildId) {
+        await interaction.editReply({ content: "Use /cleaderboard in a server to see its leaderboard." });
+        return;
+      }
       const wins = client.techdleChallengeWins.entries().map(([id, count]) => [id, { best: count }]);
       const lines = rankLeaderboard(wins, interaction.guildId)
         .map(({ rank, userId, best }) => `${rank}. <@${userId}> ${best} ${best === 1 ? "win" : "wins"}`);
