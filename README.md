@@ -1,13 +1,31 @@
 # Techdle Bot
 
-Techdle is a Discord bot game about guessing five-letter technology related words.
+Techdle is a Discord bot game where players guess five-letter technology-related words.
 
-## Current Status
+## Commands
 
-Solo play: `/techdle` starts a game with a random tech word and six attempts, replacing your current game. `/guess word:<word>` submits a guess and shows green/yellow/black feedback. `/streak` shows your current and best win streak.
+### Solo play
 
-Leaderboard: `/leaderboard` shows the top 10 players in the server, ranked by best win streak. Each server has its own leaderboard. `/cleaderboard` shows the top 10 players in the server, ranked by head-to-head challenge wins (ties don't count).
+- `/techdle` starts a new game with a random word and six attempts. Starting another game replaces your current game.
+- `/guess word:<word>` submits a guess. The bot shows green, yellow, and black feedback. Invalid and repeated guesses do not use an attempt.
+- `/streak` shows your current and best solo win streak.
+- `/leaderboard` shows the top 10 players in the server by best solo win streak.
 
-Head-to-head play: `/challenge @player` invites another player to a shared game. Once they run `/accept`, both players get the same word and six attempts each, and use `/cguess word:<word>` to guess privately. The challenge ends the moment either player solves the word, and the bot announces the winner (fewer guesses wins; no solve on either side is a tie).
+### Head-to-head play
 
-See [TECHDLE-START.md](TECHDLE-START.md) for how to register these commands and run the bot against a test server.
+- `/challenge player:@player` invites someone to a game.
+- `/accept` accepts the pending challenge.
+- `/cguess word:<word>` submits a private guess in the challenge.
+
+Both players get the same word and six attempts. The first player to solve the word wins, and the bot announces the result. If neither player solves it, the challenge is a tie.
+
+- `/cleaderboard` shows the top 10 players in the server by head-to-head wins. Ties do not add a win.
+
+## Setup and development
+
+See [TECHDLE-START.md](https://github.com/CSS360-2026-Au-E/TechdleBot/blob/main/TECHDLE-START.md) for instructions to configure the bot, register slash commands, and run it in a test server.
+
+Run the tests with:
+
+```bash
+npm test
