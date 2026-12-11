@@ -66,6 +66,14 @@ describe("Techdle slash integration", () => {
     expect(await send("guess", game.answer)).to.include("🟩🟩🟩🟩🟩\n🎉 You win!");
     expect(createGameStore(filename).get("alice").status).to.equal("won");
   });
+  it("shows command help when starting a game", async () => {
+    const reply = await send("techdle");
+    expect(reply).to.include("Available commands:");
+    expect(reply).to.include("/guess word:<word>");
+    expect(reply).to.include("/challenge player:<player>");
+    expect(reply).to.include("/cleaderboard");
+    expect(client.techdleGames.get("alice").status).to.equal("playing");
+  });
   it("normalizes guess case and whitespace", async () => {
     const game = await start();
     expect(await send("guess", `  ${game.answer.toUpperCase()}  `)).to.include("You win!");
@@ -217,7 +225,7 @@ describe("Techdle slash integration", () => {
   it("keeps the streak when a new game replaces one with no guesses", async () => {
     await send("guess", (await start()).answer);
     await start();
-    expect(await send("techdle")).not.to.include("streak");
+    expect(await send("techdle")).not.to.include("Your last game wasn't finished");
     expect(await send("streak")).to.equal("🔥 Win streak: 1 (best 1)");
   });
   it("keeps each player's streak separate", async () => {
@@ -347,6 +355,8 @@ describe("Techdle challenge slash integration", () => {
     expect(followUps[0].content).to.include("<@alice> wins!");
     const blocked = await send("cguess", { id: "bob", word: answer });
     expect(blocked.reply).to.equal("This challenge is already finished.");
+    expect(followUps[0].content).to.include("<@alice>'s guesses:\n🟩🟩🟩🟩🟩");
+    expect(followUps[0].content).to.include("<@bob>'s guesses:\nNo guesses yet.");
     expect(blocked.followUps).to.have.length(0);
   });
   it("ties when neither player solves it", async () => {
