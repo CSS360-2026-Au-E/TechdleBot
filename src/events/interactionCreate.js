@@ -65,13 +65,22 @@ async function handleAccept(interaction, client, key) {
   return interaction.editReply({ content: "Challenge accepted! Use /cguess to play your six guesses." });
 }
 
+function formatChallengeGrid(challenge, userId) {
+  const guesses = challenge.games[userId].guesses;
+  return guesses.length
+    ? guesses.map(({ feedback }) => formatFeedback(feedback)).join("\n")
+    : "No guesses yet.";
+}
+
 function announceResult(challenge) {
   const { challenger, opponent, answer } = challenge;
   const outcome = challengeResult(challenge);
   const line = outcome === RESULT.TIE
     ? `🤝 Tie between ${mention(challenger)} and ${mention(opponent)}!`
     : `🏆 ${mention(outcome === RESULT.CHALLENGER ? challenger : opponent)} wins!`;
-  return `${line} The word was ${answer.toUpperCase()}.`;
+  return `${line} The word was ${answer.toUpperCase()}.\n\n` +
+  `${mention(challenger)}'s guesses:\n${formatChallengeGrid(challenge, challenger)}\n\n` +
+  `${mention(opponent)}'s guesses:\n${formatChallengeGrid(challenge, opponent)}`;
 }
 
 async function handleChallengeGuess(interaction, client, key) {
@@ -90,7 +99,7 @@ async function handleChallengeGuess(interaction, client, key) {
   await interaction.editReply({ content });
 
   // Private feedback above still goes to whoever just guessed; the result
-  // is only announced once both players are done.
+  // is only announced once the challenge is finished.
   if (result.finished) {
     const outcome = challengeResult(result.challenge);
     if (outcome !== RESULT.TIE) {
@@ -173,14 +182,32 @@ export async function handleInteraction(interaction, client) {
     if (interaction.commandName === "techdle") {
       const abandoned = isAbandoned(client.techdleGames.get(key));
       startGame(key, client.techdleGames);
+
+      const commandHelp = [
+        "Available commands:",
+        "`/techdle` — Start a fresh solo game.",
+        "`/guess word:<word>` — Guess in your solo game.",
+        "`/streak` — See your current and best solo win streak.",
+        "`/leaderboard` — See the server's best solo streaks.",
+        "`/cleaderboard` — See the server's head-to-head challenge wins.",
+        "`/challenge player:<player>` — Invite someone to a challenge.",
+        "`/accept` — Accept a challenge invitation.",
+        "`/cguess word:<word>` — Guess in your challenge.",
+      ].join("\n");
+
       let content =
         "Techdle started! Guess the five-letter tech word in 6 attempts. " +
         "Every /techdle starts a new game and replaces your previous game.\n" +
-        "Use /guess and enter your word to play.";
+        "Use /guess and enter your word to play.\n\n" +
+        commandHelp;
+
       if (abandoned && client.techdleStreaks.get(streakId)?.current > 0) {
         const streak = saveStreak(client, streakId, s => recordResult(s, STATUS.LOST));
-        if (streak) content += `\nYour last game wasn't finished, so your win streak reset to 0 (best ${streak.best}).`;
+        if (streak) {
+          content += `\nYour last game wasn't finished, so your win streak reset to 0 (best ${streak.best}).`;
+        }
       }
+
       await interaction.editReply({ content });
       return;
     }
