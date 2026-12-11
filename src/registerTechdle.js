@@ -13,7 +13,7 @@ export async function register(env = process.env, makeRest = token => new REST({
       body: command,
     });
   }
-  console.log("Registered /techdle, /guess, /streak, /leaderboard, /challenge, /accept and /cguess in your test server.");
+  console.log("Registered /techdle, /guess, /streak, /leaderboard, /challenge, /accept, /cguess and /cleaderboard in your test server.");
 }
 
 if (require.main === module) register().catch(error => {

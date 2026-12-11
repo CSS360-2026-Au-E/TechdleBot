@@ -302,26 +302,30 @@ describe("Techdle challenge slash integration", () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  function mock(commandName, { id = "alice", word, targetUser } = {}) {
+  function mock(commandName, { id = "alice", word, targetUser, guildId = null } = {}) {
     return {
-      commandName, user: { id },
+      commandName, user: { id }, guildId,
       responses: [], followUps: [],
       isChatInputCommand: () => true,
       options: { getString: () => word, getUser: () => targetUser },
       async deferReply() {},
-      async editReply(value) { this.responses.push(value.content); },
+      async editReply(value) { this.responses.push(value.content); this.lastReply = value; },
       async followUp(value) { this.followUps.push(value); },
     };
   }
   async function send(commandName, options) {
     const i = mock(commandName, options);
     await event.execute(i, client);
-    return { reply: i.responses[0], followUps: i.followUps };
+    return { reply: i.responses[0], followUps: i.followUps, lastReply: i.lastReply };
   }
-  async function start() {
-    await send("challenge", { id: "alice", targetUser: { id: "bob" } });
-    await send("accept", { id: "bob" });
-    return client.techdleChallenges.get("alice").answer;
+  async function start(challenger = "alice", opponent = "bob", guildId = null) {
+    await send("challenge", { id: challenger, targetUser: { id: opponent }, guildId });
+    await send("accept", { id: opponent, guildId });
+    return client.techdleChallenges.get(challenger).answer;
+  }
+  async function win(challenger, opponent, guildId) {
+    const answer = await start(challenger, opponent, guildId);
+    await send("cguess", { id: challenger, word: answer, guildId });
   }
 
   it("invites the opponent and gives private feedback while the challenge is still going", async () => {
@@ -353,16 +357,45 @@ describe("Techdle challenge slash integration", () => {
     for (const word of wrong) last = await send("cguess", { id: "bob", word });
     expect(last.followUps[0].content).to.include("Tie");
   });
+
+  it("shows an empty challenge leaderboard before anyone has won", async () => {
+    expect((await send("cleaderboard", { guildId: "s1" })).reply)
+      .to.equal("⚔️ No challenge wins yet. Challenge someone with /challenge.");
+  });
+  it("ranks challenge winners without pinging them and ignores the losers", async () => {
+    await win("bob", "alice", "s1");
+    await win("bob", "carol", "s1");
+    await win("alice", "carol", "s1");
+    const { reply, lastReply } = await send("cleaderboard", { id: "carol", guildId: "s1" });
+    expect(reply).to.equal("⚔️ Techdle Head-to-Head Leaderboard\n1. <@bob> 2 wins\n2. <@alice> 1 win");
+    expect(lastReply.allowedMentions).to.deep.equal({ parse: [] });
+  });
+  it("doesn't count a tie as a win", async () => {
+    const answer = await start("alice", "bob", "s1");
+    const wrong = ANSWERS.filter(word => word !== answer).slice(0, 6);
+    for (const word of wrong) await send("cguess", { id: "alice", word, guildId: "s1" });
+    for (const word of wrong) await send("cguess", { id: "bob", word, guildId: "s1" });
+    expect((await send("cleaderboard", { guildId: "s1" })).reply).to.include("No challenge wins yet");
+  });
+  it("keeps each server's challenge leaderboard separate and saves it to disk", async () => {
+    await win("alice", "bob", "s1");
+    expect((await send("cleaderboard", { guildId: "s2" })).reply).to.include("No challenge wins yet");
+    client = {}; // simulate a restart
+    expect((await send("cleaderboard", { guildId: "s1" })).reply).to.include("1. <@alice> 1 win");
+  });
+  it("asks for a server when /cleaderboard is used in a DM", async () => {
+    expect((await send("cleaderboard")).reply).to.equal("Use /cleaderboard in a server to see its leaderboard.");
+  });
 });
 
 describe("Techdle command registration", () => {
-  it("POSTs all seven commands with a required word option and no bulk deletion", async () => {
+  it("POSTs all eight commands with a required word option and no bulk deletion", async () => {
     const calls = [];
     await register({ TOKEN: "test", CLIENT_ID: "123", GUILD_ID: "456" }, token => {
       expect(token).to.equal("test");
       return { async post(route, options) { calls.push({ route, ...options }); } };
     });
-    expect(calls.map(c => c.body.name)).to.deep.equal(["techdle", "guess", "streak", "leaderboard", "challenge", "accept", "cguess"]);
+    expect(calls.map(c => c.body.name)).to.deep.equal(["techdle", "guess", "streak", "leaderboard", "challenge", "accept", "cguess", "cleaderboard"]);
     for (const c of calls) expect(c.route).to.equal("/applications/123/guilds/456/commands");
     expect(calls[1].body.options[0]).to.include({ name: "word", required: true, type: 3 });
     expect(calls[3].body.options).to.deep.equal([]);

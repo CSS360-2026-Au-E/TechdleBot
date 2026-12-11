@@ -7,7 +7,7 @@ import { recordResult, isAbandoned, formatStreak } from "../game/streak";
 import { createChallenge, acceptChallenge, submitChallengeGuess, challengeResult, RESULT} from "../game/challenge";
 import { streakKey, rankLeaderboard, formatLeaderboard } from "../game/leaderboard";
 
-const COMMANDS = ["techdle", "guess", "streak", "leaderboard", "challenge", "accept", "cguess"];
+const COMMANDS = ["techdle", "guess", "streak", "leaderboard", "challenge", "accept", "cguess", "cleaderboard"];
 // The other player needs to see these, so they aren't ephemeral.
 const PUBLIC_COMMANDS = ["challenge", "accept"];
 
@@ -91,7 +91,15 @@ async function handleChallengeGuess(interaction, client, key) {
 
   // Private feedback above still goes to whoever just guessed; the result
   // is only announced once both players are done.
-  if (result.finished) await interaction.followUp({ content: announceResult(result.challenge) });
+  if (result.finished) {
+    const outcome = challengeResult(result.challenge);
+    if (outcome !== RESULT.TIE) {
+      const winner = outcome === RESULT.CHALLENGER ? result.challenge.challenger : result.challenge.opponent;
+      const winKey = streakKey(interaction.guildId, winner);
+      client.techdleChallengeWins.set(winKey, (client.techdleChallengeWins.get(winKey) || 0) + 1);
+    }
+    await interaction.followUp({ content: announceResult(result.challenge) });
+  }
 }
 
 export async function handleStart(interaction, client) {
@@ -120,6 +128,9 @@ export async function handleInteraction(interaction, client) {
     if (!client.techdleChallenges) {
       client.techdleChallenges = createGameStore(challengeStorePath());
     }
+    if (!client.techdleChallengeWins) {
+      client.techdleChallengeWins = createGameStore(path.join(path.dirname(gameStorePath()), "techdle-challenge-wins.json"));
+    }
 
     const key = interaction.user.id;
     // Streaks are saved per server so each server gets its own leaderboard.
@@ -137,6 +148,21 @@ export async function handleInteraction(interaction, client) {
       const rows = rankLeaderboard(client.techdleStreaks.entries(), interaction.guildId);
       // Show names without pinging anyone on the list.
       await interaction.editReply({ content: formatLeaderboard(rows), allowedMentions: { parse: [] } });
+      return;
+    }
+
+    if (interaction.commandName === "cleaderboard") {
+      if (!interaction.guildId) {
+        await interaction.editReply({ content: "Use /cleaderboard in a server to see its leaderboard." });
+        return;
+      }
+      const wins = client.techdleChallengeWins.entries().map(([id, count]) => [id, { best: count }]);
+      const lines = rankLeaderboard(wins, interaction.guildId)
+        .map(({ rank, userId, best }) => `${rank}. <@${userId}> ${best} ${best === 1 ? "win" : "wins"}`);
+      const content = lines.length
+        ? ["⚔️ Techdle Head-to-Head Leaderboard", ...lines].join("\n")
+        : "⚔️ No challenge wins yet. Challenge someone with /challenge.";
+      await interaction.editReply({ content, allowedMentions: { parse: [] } });
       return;
     }
 
