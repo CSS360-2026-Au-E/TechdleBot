@@ -19,6 +19,7 @@ export function scoreGuess(guess, answer) {
   const result = Array(guess.length).fill(LETTER.ABSENT);
   const remaining = {};
 
+  console.log(answer);
   for (let i = 0; i < guess.length; i++) {
     if (guess[i] === answer[i]) {
       result[i] = LETTER.CORRECT;
@@ -41,4 +42,9 @@ export function scoreGuess(guess, answer) {
 // Turns statuses into the emoji row shown to the player, e.g. 🟩⬛🟨⬛⬛.
 export function formatFeedback(statuses) {
   return statuses.map((s) => EMOJI[s]).join("");
+}
+
+// Turns a game's guesses into one feedback row per attempt.
+export function formatFeedbackGrid(guesses) {
+  return guesses.map(({ feedback }) => formatFeedback(feedback)).join("\n");
 }

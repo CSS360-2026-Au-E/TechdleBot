@@ -2,7 +2,7 @@ import path from "path";
 import { startGame } from "../game/start";
 import { createGameStore } from "../game/store";
 import { submitGuess, attemptsLeft, STATUS } from "../game/game";
-import { formatFeedback } from "../game/feedback";
+import { formatFeedbackGrid } from "../game/feedback";
 import { recordResult, isAbandoned, formatStreak } from "../game/streak";
 import { createChallenge, acceptChallenge, submitChallengeGuess, challengeResult, RESULT} from "../game/challenge";
 import { streakKey, rankLeaderboard, formatLeaderboard } from "../game/leaderboard";
@@ -68,7 +68,7 @@ async function handleAccept(interaction, client, key) {
 function formatChallengeGrid(challenge, userId) {
   const guesses = challenge.games[userId].guesses;
   return guesses.length
-    ? guesses.map(({ feedback }) => formatFeedback(feedback)).join("\n")
+    ? formatFeedbackGrid(guesses)
     : "No guesses yet.";
 }
 
@@ -92,10 +92,10 @@ async function handleChallengeGuess(interaction, client, key) {
   client.techdleChallenges.set(result.challenge.opponent, result.challenge);
 
   const game = result.challenge.games[key];
-  const row = formatFeedback(result.feedback);
+  const rows = formatFeedbackGrid(game.guesses);
   const content = game.status === STATUS.PLAYING
-    ? `${row} (Guess ${game.guesses.length}/${game.maxAttempts})`
-    : `${row}\n${game.status === STATUS.WON ? "🎉 You solved it!" : "No attempts left."}`;
+    ? `${rows} (Guess ${game.guesses.length}/${game.maxAttempts})`
+    : `${rows}\n${game.status === STATUS.WON ? "🎉 You solved it!" : "No attempts left."}`;
   await interaction.editReply({ content });
 
   // Private feedback above still goes to whoever just guessed; the result
@@ -232,15 +232,15 @@ export async function handleInteraction(interaction, client) {
       ? saveStreak(client, streakId, s => recordResult(s, result.game.status))
       : null;
 
-    const row = formatFeedback(result.feedback);
+    const rows = formatFeedbackGrid(result.game.guesses);
     const count = result.game.guesses.length;
     let content;
     if (result.game.status === STATUS.WON) {
-      content = `${row}\n🎉 You win! You guessed ${result.game.answer.toUpperCase()} in ${count} ${count === 1 ? "try" : "tries"}. Start another game with /techdle.`;
+      content = `${rows}\n🎉 You win! You guessed ${result.game.answer.toUpperCase()} in ${count} ${count === 1 ? "try" : "tries"}. Start another game with /techdle.`;
     } else if (result.game.status === STATUS.LOST) {
-      content = `${row}\nNo attempts left. The word was ${result.game.answer.toUpperCase()}. Start another game with /techdle.`;
+      content = `${rows}\nNo attempts left. The word was ${result.game.answer.toUpperCase()}. Start another game with /techdle.`;
     } else {
-      content = `${row} (Guess ${count}/${result.game.maxAttempts})\n${attemptsLeft(result.game)} attempts left. Use /guess to guess again.`;
+      content = `${rows} (Guess ${count}/${result.game.maxAttempts})\n${attemptsLeft(result.game)} attempts left. Use /guess to guess again.`;
     }
     if (streak) content += `\n${formatStreak(streak)}`;
     await interaction.editReply({ content });

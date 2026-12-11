@@ -1,5 +1,5 @@
 import { expect } from "chai";
-import { scoreGuess, formatFeedback, LETTER } from "../src/game/feedback";
+import { scoreGuess, formatFeedback, formatFeedbackGrid, LETTER } from "../src/game/feedback";
 
 const { CORRECT: G, PRESENT: Y, ABSENT: X } = LETTER;
 
@@ -37,5 +37,12 @@ describe("scoreGuess", () => {
 describe("formatFeedback", () => {
   it("turns statuses into an emoji row", () => {
     expect(formatFeedback([G, Y, X, X, G])).to.equal("🟩🟨⬛⬛🟩");
+  });
+
+  it("turns previous guesses into separate rows", () => {
+    expect(formatFeedbackGrid([
+      { feedback: [G, Y, X, X, G] },
+      { feedback: [X, X, G, Y, X] },
+    ])).to.equal("🟩🟨⬛⬛🟩\n⬛⬛🟩🟨⬛");
   });
 });

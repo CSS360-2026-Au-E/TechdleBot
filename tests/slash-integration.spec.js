@@ -6,6 +6,7 @@ import event from "../src/events/interactionCreate";
 import { createGameStore } from "../src/game/store";
 import { startGame } from "../src/game/start";
 import { ANSWERS } from "../src/game/words";
+import { formatFeedback, scoreGuess } from "../src/game/feedback";
 import { register } from "../src/registerTechdle";
 
 function interaction(commandName, word, id = "alice", guildId = null) {
@@ -94,6 +95,14 @@ describe("Techdle slash integration", () => {
     const reply = await send("guess", "crane");
     expect(reply).to.equal("⬛🟩🟨⬛⬛ (Guess 1/6)\n5 attempts left. Use /guess to guess again.");
     expect(reply.toLowerCase()).not.to.include("array");
+  });
+  it("shows feedback rows from previous guesses", async () => {
+    client.techdleGames = createGameStore(filename);
+    startGame("alice", client.techdleGames, () => 0); // array
+    await send("guess", "crane");
+    const reply = await send("guess", "stack");
+    expect(reply).to.equal(
+      "⬛🟩🟨⬛⬛\n⬛⬛🟨⬛⬛ (Guess 2/6)\n4 attempts left. Use /guess to guess again.");
   });
   it("rejects made-up words without using an attempt", async () => {
     client.techdleGames = createGameStore(filename);
@@ -335,6 +344,7 @@ describe("Techdle challenge slash integration", () => {
     const answer = await start(challenger, opponent, guildId);
     await send("cguess", { id: challenger, word: answer, guildId });
   }
+  const formatGuessFeedback = (guess, answer) => formatFeedback(scoreGuess(guess, answer));
 
   it("invites the opponent and gives private feedback while the challenge is still going", async () => {
     const answer = await start();
@@ -342,6 +352,14 @@ describe("Techdle challenge slash integration", () => {
     const { reply, followUps } = await send("cguess", { id: "alice", word: wrong });
     expect(reply).to.include("(Guess 1/6)");
     expect(followUps).to.have.length(0); // nobody has won yet
+  });
+  it("shows previous feedback rows in challenge guesses", async () => {
+    const answer = await start();
+    const wrong = ANSWERS.filter(word => word !== answer).slice(0, 2);
+    await send("cguess", { id: "alice", word: wrong[0] });
+    const { reply } = await send("cguess", { id: "alice", word: wrong[1] });
+    expect(reply).to.equal(
+      `${formatGuessFeedback(wrong[0], answer)}\n${formatGuessFeedback(wrong[1], answer)} (Guess 2/6)`);
   });
   it("refuses to challenge yourself and to accept twice", async () => {
     expect((await send("challenge", { id: "alice", targetUser: { id: "alice" } })).reply)
